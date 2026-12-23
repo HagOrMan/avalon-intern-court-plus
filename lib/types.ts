@@ -258,6 +258,8 @@ export interface GameState {
   code: string;
   hostToken: string;
   phase: Phase;
+  /** which game this room is on, counted up by playAgain; absent means the first */
+  gameNumber?: number;
   /** server time the current decision began; stamped by `stampPhase` whenever `turnKey` changes */
   phaseStartedAt?: number;
   /**

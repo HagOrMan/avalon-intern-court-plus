@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useRoom } from "@/components/useRoom";
 import type { PlayerView } from "@/lib/views";
 import { Crest } from "@/components/Crest";
@@ -454,7 +454,9 @@ export function Controller({
           ◉ SOMETHING FOR YOUR EYES ONLY · HOLD ROLE TO READ
         </div>
       )}
-      {body()}
+      {/* Keyed per decision: a phone that slept can go straight from one vote to the next
+          with no phase between, and the old vote's local state must not carry over. */}
+      <Fragment key={v.turnId}>{body()}</Fragment>
       {v.paused && (
         <div className="pause-overlay">
           <div className="flame" style={{ fontSize: 28, color: "var(--gold)" }}>✦</div>

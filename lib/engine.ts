@@ -1075,6 +1075,7 @@ export function playAgain(s: GameState): GameState {
   const nextIndex = (s.leaderIndex + (leaderPicked ? 1 : 0)) % n;
   return {
     ...createRoom(s.code, s.hostToken, s.createdAt),
+    gameNumber: (s.gameNumber ?? 1) + 1,
     players: s.players.map((p) => ({ ...p, ready: false })),
     nextLeader: { playerId: s.players[nextIndex].id, playerCount: n },
     config: s.config,
@@ -1147,7 +1148,8 @@ export function timerEndsAt(s: GameState): number | null {
  * Identifies the decision the table is waiting on. It changes with the phase, and within
  * a phase whenever someone new is asked: each holder in a Plot window, and each pending
  * ★ card (by card id, so two identical cards in a row still differ). Timers restart
- * whenever it changes, and the phone keys its Plot screens on it.
+ * whenever it changes, and the phone keys its screens on it. It is sent to every player,
+ * so it may only contain public information.
  */
 export function turnKey(s: GameState): string {
   const base = `${s.phase}|${s.mission}|${s.rejections}`;

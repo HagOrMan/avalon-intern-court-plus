@@ -167,6 +167,8 @@ export interface Knowledge {
 
 export interface PlayerView extends CommonView {
   kind: "player";
+  /** unique per decision the table waits on, across games in the room; public information only */
+  turnId: string;
   me: { id: string; name: string; seat: number; ready: boolean };
   isLeader: boolean;
   role: {
@@ -527,6 +529,7 @@ export function playerView(
 
   return {
     kind: "player",
+    turnId: `${s.gameNumber ?? 1}|${turnKey(s)}`,
     ...common(s, seen, now),
     me: { id: me.id, name: me.name, seat: me.seat, ready: me.ready },
     isLeader: dealt && leader(s).id === playerId,

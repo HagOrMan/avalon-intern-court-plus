@@ -26,47 +26,80 @@ export function useRoom<T extends { serverNow: number }>(
     let es: EventSource | null = null;
     let stopped = false;
     let failures = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // the server has ended this seat or room, so nothing should reconnect
+    const end = (message: string) => {
+      stopped = true;
+      es?.close();
+      setFatal(message);
+    };
 
     const connect = () => {
       if (stopped) return;
-      es = new EventSource(`/api/room/${code}/stream?token=${encodeURIComponent(token)}`);
-      es.onopen = () => (failures = 0);
-      es.onmessage = (ev) => {
+      clearTimeout(retryTimer);
+      es?.close();
+      const source = new EventSource(`/api/room/${code}/stream?token=${encodeURIComponent(token)}`);
+      es = source;
+      source.onopen = () => {
+        failures = 0;
+        setFatal(null);
+      };
+      source.onmessage = (ev) => {
         try {
           const data = JSON.parse(ev.data);
           if (data.error === "expired") {
-            setFatal("This court has dissolved — the room expired.");
-            es?.close();
+            end("This court has dissolved — the room expired.");
             return;
           }
           if (data.error === "kicked") {
-            setFatal(
+            end(
               "The Game Master has removed you from the court. Maybe reflect on why you were kicked..."
             );
-            es?.close();
             return;
           }
           offsetRef.current = data.serverNow - Date.now();
           setView(data as T);
         } catch {}
       };
-      es.onerror = () => {
+      source.onerror = () => {
         // EventSource retries transient errors itself; a CLOSED stream (403/404) will not
-        if (es?.readyState === EventSource.CLOSED) {
-          es.close();
+        if (source.readyState === EventSource.CLOSED) {
           failures++;
           if (failures > 4) {
             setFatal("Lost the court — the room may have expired.");
             return;
           }
-          setTimeout(connect, 700 * failures);
+          retryTimer = setTimeout(connect, 700 * failures);
         }
       };
     };
+
+    // A suspended phone can wake holding a dead stream that still reports OPEN and never
+    // errors, so readyState can't be trusted here. A new stream always starts with the
+    // current view.
+    const reconnect = () => {
+      failures = 0;
+      connect();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reconnect();
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) reconnect();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("online", reconnect);
+
     connect();
     return () => {
       stopped = true;
+      clearTimeout(retryTimer);
       es?.close();
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("online", reconnect);
     };
   }, [code, token]);
 
